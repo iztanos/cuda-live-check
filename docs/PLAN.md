@@ -20,7 +20,7 @@ Never run the user's program automatically. Ask before running project build com
 | Stage | Work | Done when | State |
 |---|---|---|---|
 | 0 Setup | Repo, diagnostic format, samples | Empty tests run | done |
-| 1 CLI | Compile, parse, `doctor` | Lines are correct | |
+| 1 CLI | Compile, parse, `doctor` | Lines are correct | done (checked against a fake nvcc; real-nvcc tests skip without a toolkit) |
 | 2 Variants | Config file, `compile_commands.json`, all variants | Each kernel checks separately | |
 | 3 LSP | Unsaved buffers, delay, cancel, cache | No stale errors | |
 | 4 Editors | Neovim, VS Code, setup notes | First error within 5 minutes | |

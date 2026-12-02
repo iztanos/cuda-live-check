@@ -1,0 +1,29 @@
+#!/usr/bin/env python3
+"""A stand-in for nvcc used by the tests (no CUDA toolkit needed).
+
+Behaviour is driven by environment variables:
+  FAKE_NVCC_OUTPUT   file whose contents are printed to stderr; "{src}" is replaced
+                     by the source path nvcc was given
+  FAKE_NVCC_RC       exit status (default: 1 if the output contains "error", else 0)
+  FAKE_NVCC_LOG      if set, the full argv and the source text are written there as JSON
+  FAKE_NVCC_SLEEP    seconds to sleep before answering
+"""
+import json, os, sys, time
+
+args = sys.argv[1:]
+if "--version" in args:
+    print("nvcc: NVIDIA (R) Cuda compiler driver")
+    print("Cuda compilation tools, release 12.4, V12.4.131")
+    sys.exit(0)
+
+src = args[args.index("-c") + 1]
+if os.environ.get("FAKE_NVCC_LOG"):
+    with open(os.environ["FAKE_NVCC_LOG"], "w") as f:
+        json.dump({"argv": args, "cwd": os.getcwd(), "text": open(src, errors="replace").read()}, f)
+time.sleep(float(os.environ.get("FAKE_NVCC_SLEEP", "0")))
+out = ""
+if os.environ.get("FAKE_NVCC_OUTPUT"):
+    out = open(os.environ["FAKE_NVCC_OUTPUT"]).read().replace("{src}", src)
+sys.stderr.write(out)
+rc = os.environ.get("FAKE_NVCC_RC")
+sys.exit(int(rc) if rc is not None else (1 if "error" in out else 0))
