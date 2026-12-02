@@ -7,8 +7,13 @@ or under a ``cudaLiveCheck`` key)::
     includeDirs  list of -I directories
     defines      list of NAME or NAME=VALUE
     extraFlags   list of raw nvcc flags
+    variants     "off" (default) or "auto": check every #if variant separately
+    maxVariants  most variants to check per file (default 8)
     delayMs      quiet time before checking while typing   (default 500)
     timeoutS     kill nvcc after this long                  (default 120)
+
+A ``.cuda-live-check.toml`` next to your code and a ``compile_commands.json`` are also read;
+settings given here are added on top.
 """
 
 from __future__ import annotations
@@ -25,6 +30,7 @@ from pygls.uris import to_fs_path
 from . import __version__
 from .compiler import CheckOptions
 from .config import Toolkit, find_toolkit
+from . import project
 from .diagnostics import Diagnostic
 from .lsp_convert import to_lsp
 from .service import CheckService
@@ -43,8 +49,7 @@ class CudaLiveCheckServer(LanguageServer):
     def __init__(self) -> None:
         super().__init__("cuda-live-check", __version__)
         self.settings: dict[str, Any] = {}
-        self._toolkit: Optional[Toolkit] = None
-        self._toolkit_searched = False
+        self._toolkits: dict[Optional[str], Optional[Toolkit]] = {}
         self.cuda_uris: set[str] = set()
         self.service = CheckService(self.options, self._publish, self._delay)
 
@@ -55,7 +60,7 @@ class CudaLiveCheckServer(LanguageServer):
             self.settings = raw.get("cudaLiveCheck", raw) if isinstance(raw.get("cudaLiveCheck", raw), dict) else {}
         else:
             self.settings = {}
-        self._toolkit_searched = False
+        self._toolkits.clear()
         self.service.forget_cache()
 
     def _list(self, key: str) -> list[str]:
@@ -68,23 +73,34 @@ class CudaLiveCheckServer(LanguageServer):
         except (TypeError, ValueError):
             return 0.5
 
-    def options(self) -> Optional[CheckOptions]:
-        if not self._toolkit_searched:
-            explicit = self.settings.get("nvcc")
-            self._toolkit = find_toolkit(str(explicit) if explicit else None)
-            self._toolkit_searched = True
-        if self._toolkit is None:
-            return None
+    def _toolkit(self, explicit: Optional[str]) -> Optional[Toolkit]:
+        if explicit not in self._toolkits:
+            self._toolkits[explicit] = find_toolkit(explicit)
+        return self._toolkits[explicit]
+
+    def _number(self, key: str) -> Optional[float]:
         try:
-            timeout = float(self.settings.get("timeoutS", 120))
+            return float(self.settings[key]) if key in self.settings else None
         except (TypeError, ValueError):
-            timeout = 120.0
-        return CheckOptions(
-            nvcc=self._toolkit.nvcc,
+            return None
+
+    def options(self, path: str) -> Optional[CheckOptions]:
+        """Options for one file; raises OptionsError for a broken config file."""
+        cfg = project.load_for(path)
+        explicit = str(self.settings["nvcc"]) if self.settings.get("nvcc") else cfg.nvcc
+        toolkit = self._toolkit(explicit)
+        if toolkit is None:
+            return None
+        mode = self.settings.get("variants")
+        max_variants = self._number("maxVariants")
+        return project.build_options(
+            path, toolkit.nvcc, cfg,
             include_dirs=self._list("includeDirs"),
             defines=self._list("defines"),
             extra_flags=self._list("extraFlags"),
-            timeout=timeout,
+            variants=mode if isinstance(mode, str) and mode else None,
+            max_variants=int(max_variants) if max_variants else None,
+            timeout=self._number("timeoutS"),
         )
 
     # -- publishing -------------------------------------------------------------------
@@ -136,7 +152,13 @@ def _change(ls: CudaLiveCheckServer, params: t.DidChangeTextDocumentParams) -> N
 
 @server.feature(t.TEXT_DOCUMENT_DID_SAVE)
 def _save(ls: CudaLiveCheckServer, params: t.DidSaveTextDocumentParams) -> None:
-    ls.check(params.text_document.uri, immediate=True)
+    # A saved file may be a header that other open files include, and our cache only knows
+    # each file's own text, so check every open CUDA buffer again.
+    docs = {}
+    for uri in ls.cuda_uris:
+        doc = ls.workspace.get_text_document(uri)
+        docs[uri] = (to_fs_path(uri) or doc.path, doc.version or 0, doc.source)
+    ls.service.recheck_all(docs, immediate_uri=params.text_document.uri)
 
 
 @server.feature(t.TEXT_DOCUMENT_DID_CLOSE)

@@ -24,6 +24,7 @@ class Diagnostic:
     message: str
     code: Optional[str] = None  # e.g. "#177-D", "C2065", "-Wunused-variable"
     source: str = "nvcc"  # "cudafe", "gcc", "msvc", "ptxas", "nvlink", "nvcc"
+    variant: Optional[str] = None  # set when the message only appears in some #if variants
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -36,4 +37,5 @@ class Diagnostic:
             if self.column is not None:
                 loc += f":{self.column}"
         code = f" [{self.code}]" if self.code else ""
-        return f"{loc}: {self.severity}: {self.message}{code}"
+        variant = f" (only when: {self.variant})" if self.variant else ""
+        return f"{loc}: {self.severity}: {self.message}{code}{variant}"

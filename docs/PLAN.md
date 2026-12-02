@@ -21,7 +21,7 @@ Never run the user's program automatically. Ask before running project build com
 |---|---|---|---|
 | 0 Setup | Repo, diagnostic format, samples | Empty tests run | done |
 | 1 CLI | Compile, parse, `doctor` | Lines are correct | done (checked against a fake nvcc; real-nvcc tests skip without a toolkit) |
-| 2 Variants | Config file, `compile_commands.json`, all variants | Each kernel checks separately | |
+| 2 Variants | Config file, `compile_commands.json`, all variants | Each kernel checks separately | done (tested with a fake nvcc; see docs/CONFIG.md) |
 | 3 LSP | Unsaved buffers, delay, cancel, cache | No stale errors | done (tested over stdio with a fake nvcc; not yet in a real editor) |
 | 4 Editors | Neovim, VS Code, setup notes | First error within 5 minutes | |
 | 5 Release | Install, uninstall, CI, docs, license | Clean install works | |

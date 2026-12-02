@@ -57,6 +57,8 @@ def to_lsp(diagnostics: Iterable[Diagnostic], path: str, text: str) -> list[t.Di
             elif d.file:
                 origin = os.path.basename(d.file)
             message = f"[{origin}] {d.message}"
+        if d.variant:
+            message += f" (only when: {d.variant})"
         out.append(
             t.Diagnostic(
                 range=t.Range(t.Position(idx, start), t.Position(idx, max(end, start))),

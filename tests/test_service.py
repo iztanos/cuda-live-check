@@ -27,7 +27,7 @@ class Harness:
         async def publish(uri, version, path, diags):
             self.published.append((uri, version, [d.message for d in diags]))
 
-        self.svc = CheckService(lambda: opts, publish, lambda: delay, checker, **kw)
+        self.svc = CheckService(lambda path: opts, publish, lambda: delay, checker, **kw)
 
     async def settle(self, t=0.3):
         await asyncio.sleep(t)
@@ -156,4 +156,46 @@ def test_documents_are_independent():
         h.svc.update("b", "/x/b.cu", 1, "B")
         await h.settle(0.1)
         assert sorted(p[0] for p in h.published) == ["a", "b"]
+    run(go())
+
+
+def test_broken_settings_are_shown_as_a_diagnostic_not_silence():
+    from cuda_live_check.project import OptionsError
+
+    async def go():
+        h = Harness(delay=0.0)
+
+        def bad(path):
+            raise OptionsError("/w/.cuda-live-check.toml: 'defines' must be a list of strings")
+
+        h.svc._options = bad
+        h.svc.update("u", "/w/k.cu", 1, "t")
+        await h.settle(0.1)
+        assert h.calls == []
+        assert h.published[0][2] == ["cuda-live-check settings: /w/.cuda-live-check.toml: 'defines' must be a list of strings"]
+    run(go())
+
+
+def test_options_are_asked_for_per_file():
+    async def go():
+        h = Harness(delay=0.0)
+        seen = []
+        h.svc._options = lambda path: seen.append(path) or OPTS
+        h.svc.update("a", "/x/a.cu", 1, "t")
+        h.svc.update("b", "/y/b.cu", 1, "t")
+        await h.settle(0.1)
+        assert sorted(seen) == ["/x/a.cu", "/y/b.cu"]
+    run(go())
+
+
+def test_recheck_all_ignores_the_cache_and_rechecks_every_open_file():
+    async def go():
+        h = Harness(delay=0.0)
+        h.svc.update("a", "/x/a.cu", 1, "A")
+        h.svc.update("b", "/x/b.cu", 1, "B")
+        await h.settle(0.1)
+        assert sorted(h.calls) == ["A", "B"]
+        h.svc.recheck_all({"a": ("/x/a.cu", 1, "A"), "b": ("/x/b.cu", 1, "B")}, immediate_uri="a")
+        await h.settle(0.1)
+        assert sorted(h.calls) == ["A", "A", "B", "B"]  # same text, but a header may have changed
     run(go())

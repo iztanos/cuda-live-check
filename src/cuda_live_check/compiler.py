@@ -28,6 +28,9 @@ class CheckOptions:
     defines: Sequence[str] = ()  # "NAME" or "NAME=value"
     extra_flags: Sequence[str] = ()  # passed to nvcc verbatim
     timeout: float = 120.0
+    variants: str = "off"  # "off" or "auto": check every #if variant separately
+    manual_variants: Sequence = ()  # ((name, (defines...)), ...) overrides auto detection
+    max_variants: int = 8
 
 
 @dataclass
@@ -36,6 +39,7 @@ class CheckResult:
     diagnostics: list[Diagnostic] = field(default_factory=list)
     returncode: Optional[int] = None
     raw_output: str = ""
+    variants: list[str] = field(default_factory=list)  # names, when several #if variants were checked
 
     @property
     def ok(self) -> bool:

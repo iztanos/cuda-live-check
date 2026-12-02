@@ -21,4 +21,9 @@ def test_format_without_position():
 def test_to_dict_has_every_field():
     d = Diagnostic("a.cu", 1, 2, "note", "m", "c", "gcc").to_dict()
     assert d == {"file": "a.cu", "line": 1, "column": 2, "severity": "note",
-                 "message": "m", "code": "c", "source": "gcc"}
+                 "message": "m", "code": "c", "source": "gcc", "variant": None}
+
+
+def test_variant_is_shown_when_set():
+    d = Diagnostic("a.cu", 3, None, "error", "boom", variant="FAST")
+    assert d.format() == "a.cu:3: error: boom (only when: FAST)"

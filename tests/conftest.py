@@ -40,3 +40,18 @@ def fake_log(tmp_path, monkeypatch):
 @pytest.fixture
 def samples() -> Path:
     return SAMPLES
+
+
+@pytest.fixture
+def args_log(tmp_path, monkeypatch):
+    """Every nvcc run's argument list, as a list of lists."""
+    log = tmp_path / "args.log"
+    monkeypatch.setenv("FAKE_NVCC_ARGS_LOG", str(log))
+    return lambda: [json.loads(l) for l in log.read_text().splitlines()] if log.exists() else []
+
+
+@pytest.fixture
+def rules(monkeypatch):
+    def _set(*rs):
+        monkeypatch.setenv("FAKE_NVCC_RULES", json.dumps(list(rs)))
+    return _set

@@ -87,14 +87,20 @@ class Client:
             self.p.kill()
 
 
+def make_client(fake_nvcc, tmp_path, init_options, extra_env=None):
+    log = tmp_path / "calls.log"
+    env = {"PYTHONPATH": str(SAMPLES.parent / "src"), "CUDA_LIVE_CHECK_NVCC": str(fake_nvcc),
+           "FAKE_NVCC_APPEND_LOG": str(log), **(extra_env or {})}
+    c = Client(env)
+    c.calls = lambda: log.read_text().splitlines() if log.exists() else []
+    c.start(init_options)
+    return c
+
+
 @pytest.fixture
 def client(fake_nvcc, tmp_path, monkeypatch):
-    log = tmp_path / "calls.log"
-    monkeypatch.setenv("FAKE_NVCC_APPEND_LOG", str(log))
-    c = Client({"PYTHONPATH": str(SAMPLES.parent / "src"), "CUDA_LIVE_CHECK_NVCC": str(fake_nvcc),
-                "FAKE_NVCC_OUTPUT": str(FIXTURES / "edg_errors.txt"), "FAKE_NVCC_APPEND_LOG": str(log)})
-    c.calls = lambda: log.read_text().splitlines() if log.exists() else []
-    c.start({"delayMs": 300})
+    monkeypatch.setenv("FAKE_NVCC_APPEND_LOG", str(tmp_path / "calls.log"))
+    c = make_client(fake_nvcc, tmp_path, {"delayMs": 300}, {"FAKE_NVCC_OUTPUT": str(FIXTURES / "edg_errors.txt")})
     yield c
     c.stop()
 
@@ -167,3 +173,70 @@ def test_header_errors_are_visible_on_the_first_line(client, tmp_path, monkeypat
     p = client.publish(uri_of(path))
     # edg_errors.txt has only messages in the main file; all of them must land on real lines
     assert all(d["range"]["start"]["line"] >= 0 for d in p["diagnostics"])
+
+
+IFDEF = (SAMPLES / "ifdef_variants.cu").read_text()
+RULES = json.dumps([{"define": "FAST", "line": 8, "msg": 'expected a ";"'}])
+
+
+def test_variants_setting_finds_the_error_hidden_in_an_ifdef(fake_nvcc, tmp_path):
+    c = make_client(fake_nvcc, tmp_path, {"delayMs": 0, "variants": "auto"}, {"FAKE_NVCC_RULES": RULES})
+    try:
+        path = tmp_path / "k.cu"
+        open_doc(c, path, IFDEF)
+        d = c.publish(uri_of(path))["diagnostics"]
+        assert [(x["range"]["start"]["line"], x["message"]) for x in d] == \
+            [(7, 'expected a ";" (only when: FAST+USE_DOUBLE)')]
+    finally:
+        c.stop()
+
+
+def test_without_the_variants_setting_that_error_is_missed(fake_nvcc, tmp_path):
+    c = make_client(fake_nvcc, tmp_path, {"delayMs": 0}, {"FAKE_NVCC_RULES": RULES})
+    try:
+        path = tmp_path / "k.cu"
+        open_doc(c, path, IFDEF)
+        assert c.publish(uri_of(path))["diagnostics"] == []
+    finally:
+        c.stop()
+
+
+def test_config_file_is_picked_up_per_project(fake_nvcc, tmp_path):
+    (tmp_path / ".cuda-live-check.toml").write_text('variants = "auto"\n')
+    c = make_client(fake_nvcc, tmp_path, {"delayMs": 0}, {"FAKE_NVCC_RULES": RULES})
+    try:
+        path = tmp_path / "k.cu"
+        open_doc(c, path, IFDEF)
+        assert "only when" in c.publish(uri_of(path))["diagnostics"][0]["message"]
+    finally:
+        c.stop()
+
+
+def test_broken_config_file_shows_up_in_the_editor(fake_nvcc, tmp_path):
+    (tmp_path / ".cuda-live-check.toml").write_text("defines = 3\n")
+    c = make_client(fake_nvcc, tmp_path, {"delayMs": 0})
+    try:
+        path = tmp_path / "k.cu"
+        open_doc(c, path, "int x;")
+        (d,) = c.publish(uri_of(path))["diagnostics"]
+        assert "cuda-live-check settings" in d["message"] and "'defines' must be a list" in d["message"]
+        assert d["range"]["start"]["line"] == 0
+    finally:
+        c.stop()
+
+
+def test_saving_a_header_rechecks_the_other_open_files(fake_nvcc, tmp_path):
+    c = make_client(fake_nvcc, tmp_path, {"delayMs": 0})
+    try:
+        main, header = tmp_path / "main.cu", tmp_path / "util.cuh"
+        open_doc(c, main, "int a;")
+        c.publish(uri_of(main))
+        open_doc(c, header, "int b;")
+        c.publish(uri_of(header))
+        before = len(c.calls())
+        c.send("textDocument/didSave", {"textDocument": {"uri": uri_of(header)}})
+        c.publish(uri_of(header))
+        c.publish(uri_of(main))        # main.cu was checked again although its own text did not change
+        assert len(c.calls()) == before + 2
+    finally:
+        c.stop()

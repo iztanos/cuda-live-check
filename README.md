@@ -51,6 +51,10 @@ anything after `--` goes straight to `nvcc`.
 cuda-live-check check -I include -D USE_FAST=1 kernel.cu -- -arch=sm_80
 ```
 
+Code inside `#ifdef` blocks is only checked for the choices you pass. To check every version of it, add
+`--variants auto`. See [docs/CONFIG.md](docs/CONFIG.md) for that and for a project settings file
+(`.cuda-live-check.toml`), which can also reuse your build's `compile_commands.json`.
+
 The command exits with `0` when there are no errors and `1` when there are, so scripts can use it.
 `--format json` gives output for other programs to read.
 
@@ -73,7 +77,7 @@ vim.lsp.enable("cuda_live_check")
 ```
 
 Settings you can give the editor: `nvcc` (path to use), `includeDirs`, `defines`, `extraFlags`,
-`delayMs` (wait before checking, default 500) and `timeoutS` (give up on `nvcc` after this long).
+`variants` (`"off"` or `"auto"`), `maxVariants`, `delayMs` (wait before checking, default 500) and `timeoutS` (give up on `nvcc` after this long).
 
 If an error is inside a header file, or has no line number, it shows on line 1 of your file with
 the header name in front.
@@ -85,8 +89,8 @@ the header name in front.
   the command line was tested the same way. It still needs testing with several real CUDA versions.
   If a line number looks wrong, please open an issue.
 * **It is as slow as `nvcc`.** Each check runs the real compiler.
-* **One `#ifdef` choice at a time.** Use `-D` to pick which one to check. Checking all of them
-  automatically is not built yet.
+* **`#ifdef` versions are off by default.** `--variants auto` checks every version, but each one is a
+  full compile, so it is slower. Numeric conditions like `#if N > 2` need named variants.
 * **It finds only compile errors and warnings.** It does not find bugs that show up when the
   program runs.
 * **Privacy:** nothing is sent anywhere.
