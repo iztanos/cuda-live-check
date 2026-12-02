@@ -1,0 +1,9 @@
+{src}(3): error: expected a ";"
+
+{src}(9): error: identifier "Foo" is undefined
+
+{src}(9): error: identifier "Foo" is undefined
+
+{src}(12): warning #177-D: variable "unused" was declared but never referenced
+
+2 errors detected in the compilation of "{src}".
