@@ -14,6 +14,9 @@ dependencies = []
 [project.optional-dependencies]
 dev = ["pytest"]
 
+[project.scripts]
+cuda-live-check = "cuda_live_check.cli:main"
+
 [tool.setuptools.packages.find]
 where = ["src"]
 

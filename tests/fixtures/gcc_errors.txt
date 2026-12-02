@@ -1,0 +1,11 @@
+In file included from {src}:1:
+/work/bad.h: In function 'int answer()':
+/work/bad.h:1:31: error: expected ';' before '}' token
+    1 | inline int answer() { return 42 }
+      |                               ^
+      |                               ;
+{src}: In function 'void f()':
+{src}:7:9: warning: unused variable 'y' [-Wunused-variable]
+    7 |     int y;
+      |         ^
+{src}:8:3: note: declared here

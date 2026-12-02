@@ -1,0 +1,5 @@
+nvcc warning : The 'compute_35', 'sm_35' architectures are deprecated
+ptxas error   : Entry function '_Z1kPi' uses too much shared data (0x20000 bytes, 0xc000 max)
+ptxas /tmp/tmpxft_0001_00000000-6_x.ptx, line 12; error   : Unknown symbol 'foo'
+nvcc fatal   : Unknown option '-foo'
+nvlink error   : Undefined reference to 'bar' in 'x.o'

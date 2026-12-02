@@ -1,8 +1,40 @@
+import json
+import os
+import stat
+import sys
 from pathlib import Path
 
 import pytest
 
-SAMPLES = Path(__file__).parent.parent / "samples"
+HERE = Path(__file__).parent
+FIXTURES = HERE / "fixtures"
+SAMPLES = HERE.parent / "samples"
+
+
+@pytest.fixture
+def fake_nvcc(tmp_path, monkeypatch):
+    """Path to an nvcc stand-in; also makes it the only nvcc visible to detection."""
+    bindir = tmp_path / "fakebin"
+    bindir.mkdir()
+    exe = bindir / "nvcc"
+    exe.write_text(f"#!{sys.executable}\n" + (HERE / "fake_nvcc.py").read_text().split("\n", 1)[1])
+    exe.chmod(exe.stat().st_mode | stat.S_IXUSR)
+    monkeypatch.setenv("CUDA_LIVE_CHECK_NVCC", str(exe))
+    return exe
+
+
+@pytest.fixture
+def fake_output(monkeypatch):
+    def _set(name: str):
+        monkeypatch.setenv("FAKE_NVCC_OUTPUT", str(FIXTURES / name))
+    return _set
+
+
+@pytest.fixture
+def fake_log(tmp_path, monkeypatch):
+    log = tmp_path / "invocation.json"
+    monkeypatch.setenv("FAKE_NVCC_LOG", str(log))
+    return lambda: json.loads(log.read_text())
 
 
 @pytest.fixture
