@@ -12,7 +12,8 @@ license = { text = "MIT" }
 dependencies = []
 
 [project.optional-dependencies]
-dev = ["pytest"]
+lsp = ["pygls>=2"]
+dev = ["pytest", "pygls>=2"]
 
 [project.scripts]
 cuda-live-check = "cuda_live_check.cli:main"
