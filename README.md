@@ -32,11 +32,43 @@ executed. No GPU is needed. No telemetry.
 `nvcc` is found from `--nvcc`, `$CUDA_LIVE_CHECK_NVCC`, `$CUDA_HOME`/`$CUDA_PATH`, `PATH`, conda,
 `/usr/local/cuda*`, `/opt/cuda*`, then `~/cuda*` (so SSH users without `sudo` are covered).
 
+## Language server
+
+```sh
+pip install -e '.[lsp]'
+cuda-live-check lsp          # speaks LSP on stdin/stdout; point your editor at this command
+```
+
+While you type it checks your unsaved text, not the file on disk:
+
+* waits until you stop typing (`delayMs`, default 500) and then runs one check
+* kills the running `nvcc` when you type again, and never shows a result for older text
+* answers repeated identical text from a cache instead of running `nvcc` again
+* a save, or opening a file, checks immediately
+* messages located in a header, or with no position (`ptxas`), appear on line 1 of your file as `[bad.h:3] ...`
+
+Settings go in `initializationOptions` (or `workspace/didChangeConfiguration`):
+`nvcc`, `includeDirs`, `defines`, `extraFlags`, `delayMs`, `timeoutS`.
+
+Neovim (0.11+), untested in a real editor so far:
+
+```lua
+vim.lsp.config("cuda_live_check", {
+  cmd = { "cuda-live-check", "lsp" },
+  filetypes = { "cuda" },
+  root_markers = { ".git" },
+  init_options = { delayMs = 500, extraFlags = { "-arch=sm_80" } },
+})
+vim.lsp.enable("cuda_live_check")
+```
+
 ## Limitations (so far)
 
 * The nvcc output parser was written from the documented/known message formats and tested
   against hand-written fixtures. It has not yet been validated against real nvcc output from
   several toolkit versions; `tests/test_real_nvcc.py` runs automatically when nvcc is present.
+* The server is tested end to end against a fake `nvcc` over stdio, not yet in a real editor.
+* Columns assume ASCII text; with non-ASCII characters before the error, the underline can be off.
 * Linux only. Each run is a full `nvcc -c`, so it is as slow as nvcc is.
 * One variant per run: pass `-D` yourself. Automatic `#if` variant detection is not built yet.
 

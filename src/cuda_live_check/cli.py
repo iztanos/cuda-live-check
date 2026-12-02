@@ -46,6 +46,8 @@ def build_parser() -> argparse.ArgumentParser:
     c.add_argument("--format", choices=("text", "json"), default="text")
     c.add_argument("--timeout", type=float, default=120.0, metavar="SECONDS")
 
+    sub.add_parser("lsp", help="run the language server on stdio (needs the 'lsp' extra)")
+
     d = sub.add_parser("doctor", help="check that nvcc and a host compiler work")
     d.add_argument("--nvcc", metavar="PATH")
     d.add_argument("--format", choices=("text", "json"), default="text")
@@ -57,7 +59,18 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     args = build_parser().parse_args(args_in)
     if args.command == "doctor":
         return _doctor(args)
+    if args.command == "lsp":
+        return _lsp()
     return _check(args, passthrough)
+
+
+def _lsp() -> int:
+    try:
+        from .server import main as serve
+    except ImportError:
+        print("error: the language server needs pygls: pip install 'cuda-live-check[lsp]'", file=sys.stderr)
+        return 2
+    return serve()
 
 
 def _doctor(args) -> int:

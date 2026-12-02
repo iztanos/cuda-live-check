@@ -7,6 +7,8 @@ Behaviour is driven by environment variables:
   FAKE_NVCC_RC       exit status (default: 1 if the output contains "error", else 0)
   FAKE_NVCC_LOG      if set, the full argv and the source text are written there as JSON
   FAKE_NVCC_SLEEP    seconds to sleep before answering
+  FAKE_NVCC_APPEND_LOG  if set, the source text (newlines -> spaces) is appended there, one line per run
+  FAKE_NVCC_PIDFILE  if set, this process's pid is written there before sleeping
 """
 import json, os, sys, time
 
@@ -20,6 +22,11 @@ src = args[args.index("-c") + 1]
 if os.environ.get("FAKE_NVCC_LOG"):
     with open(os.environ["FAKE_NVCC_LOG"], "w") as f:
         json.dump({"argv": args, "cwd": os.getcwd(), "text": open(src, errors="replace").read()}, f)
+if os.environ.get("FAKE_NVCC_PIDFILE"):
+    open(os.environ["FAKE_NVCC_PIDFILE"], "w").write(str(os.getpid()))
+if os.environ.get("FAKE_NVCC_APPEND_LOG"):
+    with open(os.environ["FAKE_NVCC_APPEND_LOG"], "a") as f:
+        f.write(open(src, errors="replace").read().replace("\n", " ") + "\n")
 time.sleep(float(os.environ.get("FAKE_NVCC_SLEEP", "0")))
 out = ""
 if os.environ.get("FAKE_NVCC_OUTPUT"):
