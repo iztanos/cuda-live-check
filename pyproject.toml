@@ -9,7 +9,21 @@ description = "Show nvcc errors while you type, including inside #ifdef variants
 readme = "README.md"
 requires-python = ">=3.10"
 license = { text = "MIT" }
+keywords = ["cuda", "nvcc", "lsp", "diagnostics", "editor"]
+classifiers = [
+  "Development Status :: 3 - Alpha",
+  "Environment :: Console",
+  "Intended Audience :: Developers",
+  "License :: OSI Approved :: MIT License",
+  "Operating System :: POSIX :: Linux",
+  "Programming Language :: Python :: 3",
+  "Topic :: Software Development :: Quality Assurance",
+]
 dependencies = []
+
+[project.urls]
+Homepage = "https://github.com/iztanos/cuda-live-check"
+Issues = "https://github.com/iztanos/cuda-live-check/issues"
 
 [project.optional-dependencies]
 lsp = ["pygls>=2"]

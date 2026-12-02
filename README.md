@@ -1,68 +1,66 @@
 # cuda-live-check
 
-Show `nvcc` errors in an editor while you type, including inside `#ifdef` variants.
+See CUDA compiler errors in your editor while you type, before you build.
 
-`check` and `doctor` work from the command line. See [docs/PLAN.md](docs/PLAN.md) for the plan.
+It runs `nvcc` on a temporary copy of your file, so it also checks text you haven't saved.
+Your files are never changed, and your program is never run. You don't need a graphics card.
 
 ## Install
 
-Needs Python 3.10+ and a CUDA toolkit (`nvcc`) with a host compiler. No GPU and no root needed.
+You need the NVIDIA CUDA Toolkit (it provides `nvcc`; check with `nvcc --version`). Linux only for now.
+No `sudo` needed. Everything goes in your home folder.
 
 ```sh
-uv tool install "cuda-live-check[lsp] @ git+https://github.com/iztanos/cuda-live-check"
+curl -fsSL https://raw.githubusercontent.com/iztanos/cuda-live-check/main/install.sh | sh
+```
+
+Then check that your setup works:
+
+```sh
 cuda-live-check doctor
 ```
 
-That puts `cuda-live-check` on your PATH in its own environment. With pipx instead of uv:
+**Other ways to install**
 
 ```sh
+uv tool install "cuda-live-check[lsp] @ git+https://github.com/iztanos/cuda-live-check"
+# or
 pipx install "cuda-live-check[lsp] @ git+https://github.com/iztanos/cuda-live-check"
 ```
 
-Leave out `[lsp]` for the command line only. Add `@some-branch` or a tag after the URL to pick another version.
-For development: `git clone` the repo, then `pip install -e '.[dev]'`.
+**Update:** run the install command again.
 
-Uninstall: `uv tool uninstall cuda-live-check` (or `pipx uninstall cuda-live-check`).
+**Remove:** `curl -fsSL https://raw.githubusercontent.com/iztanos/cuda-live-check/main/install.sh | sh -s -- --uninstall`
 
-## Use
-
-```sh
-cuda-live-check check src/kernel.cu
-cuda-live-check check -I include -D USE_FAST=1 src/kernel.cu -- -arch=sm_80 -ccbin /usr/bin/g++-12
-cuda-live-check check --format json src/kernel.cu
-cat buffer.cu | cuda-live-check check --stdin --stdin-filename src/kernel.cu   # unsaved text
-```
-
-Output is gcc-style (`file:line:col: severity: message [code]`) so editors' quickfix lists
-understand it. Exit status: `0` no errors, `1` errors found, `2` could not run (e.g. no nvcc).
-Flags after `--` go to `nvcc` unchanged.
-
-How it works: your file's bytes are written to a private temp directory under the same name
-(so line numbers are identical), the original directory is added with `-I`, and
-`nvcc -c` is run on that copy. Your file is never modified, and nothing nvcc produces is
-executed. No GPU is needed. No telemetry.
-
-`nvcc` is found from `--nvcc`, `$CUDA_LIVE_CHECK_NVCC`, `$CUDA_HOME`/`$CUDA_PATH`, `PATH`, conda,
-`/usr/local/cuda*`, `/opt/cuda*`, then `~/cuda*` (so SSH users without `sudo` are covered).
-
-## Language server
+## Check a file
 
 ```sh
-cuda-live-check lsp          # needs the [lsp] extra; speaks LSP on stdin/stdout; point your editor at this command
+cuda-live-check check kernel.cu
 ```
 
-While you type it checks your unsaved text, not the file on disk:
+```text
+kernel.cu:3: error: expected a ";"
+kernel.cu:9: error: identifier "Foo" is undefined
+2 error(s), 0 warning(s) in 1 file(s)
+```
 
-* waits until you stop typing (`delayMs`, default 500) and then runs one check
-* kills the running `nvcc` when you type again, and never shows a result for older text
-* answers repeated identical text from a cache instead of running `nvcc` again
-* a save, or opening a file, checks immediately
-* messages located in a header, or with no position (`ptxas`), appear on line 1 of your file as `[bad.h:3] ...`
+Add your usual compiler settings like this: `-I` for include folders, `-D` for defines, and
+anything after `--` goes straight to `nvcc`.
 
-Settings go in `initializationOptions` (or `workspace/didChangeConfiguration`):
-`nvcc`, `includeDirs`, `defines`, `extraFlags`, `delayMs`, `timeoutS`.
+```sh
+cuda-live-check check -I include -D USE_FAST=1 kernel.cu -- -arch=sm_80
+```
 
-Neovim (0.11+), untested in a real editor so far:
+The command exits with `0` when there are no errors and `1` when there are, so scripts can use it.
+`--format json` gives output for other programs to read.
+
+## Show errors in your editor
+
+Editors that support language servers (Neovim, VS Code and others) can run `cuda-live-check lsp`.
+It waits until you stop typing, checks, and shows the errors on the right lines. If you keep typing,
+it stops the old check and starts a new one, so you never see errors for text you already changed.
+
+Neovim 0.11 or newer:
 
 ```lua
 vim.lsp.config("cuda_live_check", {
@@ -74,18 +72,34 @@ vim.lsp.config("cuda_live_check", {
 vim.lsp.enable("cuda_live_check")
 ```
 
-## Limitations (so far)
+Settings you can give the editor: `nvcc` (path to use), `includeDirs`, `defines`, `extraFlags`,
+`delayMs` (wait before checking, default 500) and `timeoutS` (give up on `nvcc` after this long).
 
-* The nvcc output parser was written from the documented/known message formats and tested
-  against hand-written fixtures. It has not yet been validated against real nvcc output from
-  several toolkit versions; `tests/test_real_nvcc.py` runs automatically when nvcc is present.
-* The server is tested end to end against a fake `nvcc` over stdio, not yet in a real editor.
-* Columns assume ASCII text; with non-ASCII characters before the error, the underline can be off.
-* Linux only. Each run is a full `nvcc -c`, so it is as slow as nvcc is.
-* One variant per run: pass `-D` yourself. Automatic `#if` variant detection is not built yet.
+If an error is inside a header file, or has no line number, it shows on line 1 of your file with
+the header name in front.
 
-## Development
+## Good to know
+
+* **Linux only** for now (x86_64 and aarch64).
+* **Not tried in a real editor yet.** The editor part was tested with a stand-in for `nvcc`, and
+  the command line was tested the same way. It still needs testing with several real CUDA versions.
+  If a line number looks wrong, please open an issue.
+* **It is as slow as `nvcc`.** Each check runs the real compiler.
+* **One `#ifdef` choice at a time.** Use `-D` to pick which one to check. Checking all of them
+  automatically is not built yet.
+* **It finds only compile errors and warnings.** It does not find bugs that show up when the
+  program runs.
+* **Privacy:** nothing is sent anywhere.
+
+`cuda-live-check doctor` tells you what is missing if something doesn't work.
+
+## For developers
 
 ```sh
-pip install -e '.[dev]' && pytest
+git clone https://github.com/iztanos/cuda-live-check
+cd cuda-live-check
+pip install -e '.[dev]'
+pytest
 ```
+
+The plan and progress are in [docs/PLAN.md](docs/PLAN.md).
