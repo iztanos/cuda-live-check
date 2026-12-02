@@ -6,10 +6,25 @@ Show `nvcc` errors in an editor while you type, including inside `#ifdef` varian
 
 ## Install
 
+Needs Python 3.10+ and a CUDA toolkit (`nvcc`) with a host compiler. No GPU and no root needed.
+
 ```sh
-pip install -e .          # Python 3.10+; no root needed, works in a venv or `--user`
-cuda-live-check doctor    # checks nvcc, host compiler and a tiny test compile
+# from GitHub, in a virtual environment (the [lsp] extra adds the language server)
+python -m venv ~/.venvs/cuda-live-check
+~/.venvs/cuda-live-check/bin/pip install "cuda-live-check[lsp] @ git+https://github.com/iztanos/createCompiler.git@main"
+~/.venvs/cuda-live-check/bin/cuda-live-check doctor
+
+# or isolated, with the command on your PATH (needs pipx)
+pipx install "cuda-live-check[lsp] @ git+https://github.com/iztanos/createCompiler.git@main"
+
+# from a local clone, for development
+pip install -e '.[dev]'
 ```
+
+Leave out `[lsp]` for the command line only. Use `@some-branch` or a tag instead of `@main` to pick another version.
+If the repository is private, pip needs your GitHub credentials (for example a token in `~/.netrc`).
+
+Uninstall: `pip uninstall cuda-live-check` (or `pipx uninstall cuda-live-check`).
 
 ## Use
 
@@ -35,8 +50,7 @@ executed. No GPU is needed. No telemetry.
 ## Language server
 
 ```sh
-pip install -e '.[lsp]'
-cuda-live-check lsp          # speaks LSP on stdin/stdout; point your editor at this command
+cuda-live-check lsp          # needs the [lsp] extra; speaks LSP on stdin/stdout; point your editor at this command
 ```
 
 While you type it checks your unsaved text, not the file on disk:
