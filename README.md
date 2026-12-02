@@ -2,8 +2,7 @@
 
 Show `nvcc` errors in an editor while you type, including inside `#ifdef` variants.
 
-**Status: Stage 1 (CLI) of 6.** `check` and `doctor` work; variants, the LSP server and
-editor plugins are not built yet. See [docs/PLAN.md](docs/PLAN.md).
+`check` and `doctor` work from the command line. See [docs/PLAN.md](docs/PLAN.md) for the plan.
 
 ## Install
 
@@ -39,7 +38,7 @@ executed. No GPU is needed. No telemetry.
   against hand-written fixtures. It has not yet been validated against real nvcc output from
   several toolkit versions; `tests/test_real_nvcc.py` runs automatically when nvcc is present.
 * Linux only. Each run is a full `nvcc -c`, so it is as slow as nvcc is.
-* One variant per run: pass `-D` yourself. Automatic `#if` variant detection is Stage 2.
+* One variant per run: pass `-D` yourself. Automatic `#if` variant detection is not built yet.
 
 ## Development
 
