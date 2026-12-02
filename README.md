@@ -9,22 +9,20 @@ Show `nvcc` errors in an editor while you type, including inside `#ifdef` varian
 Needs Python 3.10+ and a CUDA toolkit (`nvcc`) with a host compiler. No GPU and no root needed.
 
 ```sh
-# from GitHub, in a virtual environment (the [lsp] extra adds the language server)
-python -m venv ~/.venvs/cuda-live-check
-~/.venvs/cuda-live-check/bin/pip install "cuda-live-check[lsp] @ git+https://github.com/iztanos/createCompiler.git@main"
-~/.venvs/cuda-live-check/bin/cuda-live-check doctor
-
-# or isolated, with the command on your PATH (needs pipx)
-pipx install "cuda-live-check[lsp] @ git+https://github.com/iztanos/createCompiler.git@main"
-
-# from a local clone, for development
-pip install -e '.[dev]'
+uv tool install "cuda-live-check[lsp] @ git+https://github.com/iztanos/cuda-live-check"
+cuda-live-check doctor
 ```
 
-Leave out `[lsp]` for the command line only. Use `@some-branch` or a tag instead of `@main` to pick another version.
-If the repository is private, pip needs your GitHub credentials (for example a token in `~/.netrc`).
+That puts `cuda-live-check` on your PATH in its own environment. With pipx instead of uv:
 
-Uninstall: `pip uninstall cuda-live-check` (or `pipx uninstall cuda-live-check`).
+```sh
+pipx install "cuda-live-check[lsp] @ git+https://github.com/iztanos/cuda-live-check"
+```
+
+Leave out `[lsp]` for the command line only. Add `@some-branch` or a tag after the URL to pick another version.
+For development: `git clone` the repo, then `pip install -e '.[dev]'`.
+
+Uninstall: `uv tool uninstall cuda-live-check` (or `pipx uninstall cuda-live-check`).
 
 ## Use
 
