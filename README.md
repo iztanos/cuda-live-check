@@ -60,7 +60,8 @@ Editors that support language servers (Neovim, VS Code and others) can run `cuda
 It waits until you stop typing, checks, and shows the errors on the right lines. If you keep typing,
 it stops the old check and starts a new one, so you never see errors for text you already changed.
 
-Neovim 0.11 or newer:
+Step-by-step setup for Neovim and VS Code is in [docs/EDITORS.md](docs/EDITORS.md).
+Quick version for Neovim 0.11 or newer:
 
 ```lua
 vim.lsp.config("cuda_live_check", {

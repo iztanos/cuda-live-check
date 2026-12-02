@@ -1,0 +1,29 @@
+{
+  "name": "cuda-live-check",
+  "displayName": "cuda-live-check",
+  "description": "Shows CUDA compiler (nvcc) errors while you type.",
+  "version": "0.1.0",
+  "publisher": "iztanos",
+  "license": "MIT",
+  "repository": { "type": "git", "url": "https://github.com/iztanos/cuda-live-check" },
+  "engines": { "vscode": "^1.82.0" },
+  "categories": ["Linters"],
+  "main": "./extension.js",
+  "activationEvents": ["onLanguage:cuda-cpp", "onLanguage:cuda", "workspaceContains:**/*.cu"],
+  "scripts": { "test": "node --test test/extension.test.js" },
+  "dependencies": { "vscode-languageclient": "^9.0.1" },
+  "contributes": {
+    "configuration": {
+      "title": "cuda-live-check",
+      "properties": {
+        "cudaLiveCheck.command": { "type": "string", "default": "cuda-live-check", "description": "How to start cuda-live-check. Use a full path if it is not on your PATH." },
+        "cudaLiveCheck.nvcc": { "type": "string", "default": "", "description": "Path to nvcc. Leave empty to find it automatically." },
+        "cudaLiveCheck.includeDirs": { "type": "array", "items": { "type": "string" }, "default": [], "description": "Extra include folders (-I)." },
+        "cudaLiveCheck.defines": { "type": "array", "items": { "type": "string" }, "default": [], "description": "Defines (-D), like FAST or N=4." },
+        "cudaLiveCheck.extraFlags": { "type": "array", "items": { "type": "string" }, "default": [], "description": "Extra flags passed straight to nvcc, like -arch=sm_80." },
+        "cudaLiveCheck.delayMs": { "type": "number", "default": 500, "description": "How long to wait after you stop typing before checking, in milliseconds." },
+        "cudaLiveCheck.timeoutS": { "type": "number", "default": 120, "description": "Give up on nvcc after this many seconds." }
+      }
+    }
+  }
+}
